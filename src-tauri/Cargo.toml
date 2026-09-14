@@ -1,0 +1,47 @@
+[package]
+name = "viper"
+version = "1.0.0"
+description = "Viper — suite de automatización para juegos"
+authors = ["Bothriechis"]
+edition = "2021"
+rust-version = "1.80"
+
+[lib]
+# El sufijo `_lib` evita el conflicto de nombres entre el binario y la librería en Windows.
+name = "viper_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.6", features = [] }
+
+[dependencies]
+tauri = { version = "2.11", features = [] }
+tauri-plugin-single-instance = "2.4"
+tauri-plugin-log = "2.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+fastrand = "2"
+log = "0.4"
+
+[[example]]
+name = "bench_timer"
+path = "examples/bench_timer.rs"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Media",
+  "Win32_Security",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Threading",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
