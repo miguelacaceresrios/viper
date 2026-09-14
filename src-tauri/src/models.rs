@@ -3,7 +3,9 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const MIN_CPS: f64 = 0.1;
+// Mínimo muy bajo para permitir intervalos largos (hasta ~1 clic cada 80 min),
+// útil para farmeo AFK expresado como intervalo en vez de CPS.
+pub const MIN_CPS: f64 = 0.0002;
 pub const MAX_CPS: f64 = 1000.0;
 pub const MAX_HOLD_MS: u32 = 1000;
 pub const MAX_JITTER: f64 = 0.5;

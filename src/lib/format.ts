@@ -119,9 +119,18 @@ export function stopName(stop: StopCondition): string {
   }
 }
 
+/** Cadencia legible: "20 CPS" para clics rápidos, "cada 2 s" para intervalos largos. */
+export function formatRate(cps: number): string {
+  if (cps >= 1) return `${formatCps(cps)} CPS`;
+  const ms = 1000 / cps;
+  if (ms >= 60000) return `cada ${Math.round(ms / 60000)} min`;
+  if (ms >= 1000) return `cada ${Math.round(ms / 1000)} s`;
+  return `cada ${Math.round(ms)} ms`;
+}
+
 export function configSummary(config: ClickerConfig): string[] {
   return [
-    `${formatCps(config.cps)} CPS`,
+    formatRate(config.cps),
     targetName(config.target),
     config.mode === "hold" ? "Mantener" : "Alternar",
     stopName(config.stop),
@@ -163,6 +172,8 @@ export function formatNumber(value: number): string {
 }
 
 export function formatCps(cps: number): string {
+  // CPS fraccionarios (intervalos largos): decimales sin ceros sobrantes.
+  if (cps > 0 && cps < 1) return cps.toFixed(3).replace(/\.?0+$/, "");
   return cps < 10 && !Number.isInteger(cps) ? cps.toFixed(1) : formatNumber(cps);
 }
 

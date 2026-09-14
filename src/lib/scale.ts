@@ -12,3 +12,35 @@ export function sliderToCps(value: number): number {
   // Medios pasos por debajo de 20 CPS; enteros por encima.
   return cps < 20 ? Math.round(cps * 2) / 2 : Math.round(cps);
 }
+
+// ── Intervalo (el inverso de los CPS) ──────────────────────────────────────
+
+export type IntervalUnit = "ms" | "s" | "min";
+
+/** Milisegundos que ocupa una unidad. */
+export const UNIT_MS: Record<IntervalUnit, number> = { ms: 1, s: 1000, min: 60_000 };
+
+export const UNIT_LABEL: Record<IntervalUnit, string> = { ms: "ms", s: "seg", min: "min" };
+
+export function cpsFromInterval(value: number, unit: IntervalUnit): number {
+  const ms = value * UNIT_MS[unit];
+  return ms > 0 ? 1000 / ms : 0;
+}
+
+export function intervalMsFromCps(cps: number): number {
+  return cps > 0 ? 1000 / cps : 0;
+}
+
+/** Valor de un intervalo (en ms) expresado en la unidad indicada, redondeado. */
+export function intervalValue(ms: number, unit: IntervalUnit): number {
+  const raw = ms / UNIT_MS[unit];
+  const decimals = unit === "ms" ? 0 : raw < 10 ? 2 : 1;
+  return Math.round(raw * 10 ** decimals) / 10 ** decimals;
+}
+
+/** Elige la unidad más legible para un intervalo dado en ms. */
+export function bestUnit(ms: number): IntervalUnit {
+  if (ms < 1000) return "ms";
+  if (ms < 60_000) return "s";
+  return "min";
+}

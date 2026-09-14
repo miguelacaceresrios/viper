@@ -15,7 +15,16 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import { formatCps, formatDuration, formatNumber, keyName, MOUSE_BUTTON_SHORT } from "../lib/format";
-import { cpsToSlider, sliderToCps } from "../lib/scale";
+import {
+  bestUnit,
+  cpsFromInterval,
+  cpsToSlider,
+  intervalMsFromCps,
+  intervalValue,
+  sliderToCps,
+  UNIT_LABEL,
+  type IntervalUnit,
+} from "../lib/scale";
 import type { ClickerConfig, MouseButton, StopCondition } from "../lib/types";
 import { useApp } from "../store/useApp";
 import { Countdown } from "../components/Countdown";
@@ -24,6 +33,19 @@ import { useCountdown, useInputCapture } from "../components/hooks";
 import { Card, Field, Kbd, Modal, NumberInput, Segmented, Slider, Toggle } from "../components/ui";
 
 const CPS_PRESETS = [5, 10, 15, 20, 50, 100, 250, 500, 1000];
+const INTERVAL_PRESETS: { label: string; ms: number }[] = [
+  { label: "100 ms", ms: 100 },
+  { label: "250 ms", ms: 250 },
+  { label: "500 ms", ms: 500 },
+  { label: "1 s", ms: 1000 },
+  { label: "2 s", ms: 2000 },
+  { label: "5 s", ms: 5000 },
+  { label: "30 s", ms: 30000 },
+  { label: "1 min", ms: 60000 },
+];
+const UNIT_MIN: Record<IntervalUnit, number> = { ms: 1, s: 0.1, min: 0.1 };
+const UNIT_MAX: Record<IntervalUnit, number> = { ms: 600000, s: 3600, min: 80 };
+const UNIT_STEP: Record<IntervalUnit, number> = { ms: 10, s: 0.5, min: 0.5 };
 const MOUSE_BUTTONS: MouseButton[] = ["left", "right", "middle", "x1", "x2"];
 
 export function ClickerPage() {
@@ -265,45 +287,102 @@ function ActiveProfile({ onSave }: { onSave: () => void }) {
 
 function SpeedCard({ config }: { config: ClickerConfig }) {
   const patch = useApp((s) => s.patchClicker);
-  const intervalMs = 1000 / config.cps;
+  const [mode, setMode] = useState<"cps" | "interval">(config.cps < 1 ? "interval" : "cps");
+  const [unit, setUnit] = useState<IntervalUnit>(bestUnit(intervalMsFromCps(config.cps)));
+
+  const intervalMs = intervalMsFromCps(config.cps);
   const pressMs = config.holdMs * (config.doubleClick ? 2 : 1) + (config.doubleClick ? 25 : 0);
   const effectiveCap = pressMs > 0 ? 1000 / pressMs : Infinity;
 
   return (
     <Card title="Velocidad" icon={<Zap size={17} />}>
-      <div className="row" style={{ flexWrap: "nowrap" }}>
-        <NumberInput
-          value={config.cps}
-          min={0.1}
-          max={1000}
-          step={0.5}
-          suffix="CPS"
-          onChange={(cps) => void patch({ cps }, { debounce: true })}
-        />
-        <span className="muted mono" style={{ whiteSpace: "nowrap", fontSize: 12 }}>
-          cada {intervalMs >= 10 ? Math.round(intervalMs) : intervalMs.toFixed(1)} ms
-        </span>
-      </div>
-      <div style={{ margin: "12px 0" }}>
-        <Slider
-          label="Clics por segundo"
-          value={cpsToSlider(config.cps)}
-          min={0}
-          max={1000}
-          onChange={(v) => void patch({ cps: sliderToCps(v) }, { debounce: true })}
+      <div style={{ marginBottom: 12 }}>
+        <Segmented
+          accent
+          value={mode}
+          options={[
+            { value: "cps", label: "CPS", title: "Clics por segundo" },
+            { value: "interval", label: "Intervalo", title: "Tiempo entre clics" },
+          ]}
+          onChange={setMode}
         />
       </div>
-      <div className="chips">
-        {CPS_PRESETS.map((cps) => (
-          <button
-            key={cps}
-            className={`chip ${config.cps === cps ? "active" : ""}`}
-            onClick={() => void patch({ cps })}
-          >
-            {cps}
-          </button>
-        ))}
-      </div>
+
+      {mode === "cps" ? (
+        <>
+          <div className="row" style={{ flexWrap: "nowrap" }}>
+            <NumberInput
+              value={config.cps}
+              min={0.1}
+              max={1000}
+              step={0.5}
+              suffix="CPS"
+              onChange={(cps) => void patch({ cps }, { debounce: true })}
+            />
+            <span className="muted mono" style={{ whiteSpace: "nowrap", fontSize: 12 }}>
+              cada {intervalMs >= 10 ? Math.round(intervalMs) : intervalMs.toFixed(1)} ms
+            </span>
+          </div>
+          <div style={{ margin: "12px 0" }}>
+            <Slider
+              label="Clics por segundo"
+              value={cpsToSlider(config.cps)}
+              min={0}
+              max={1000}
+              onChange={(v) => void patch({ cps: sliderToCps(v) }, { debounce: true })}
+            />
+          </div>
+          <div className="chips">
+            {CPS_PRESETS.map((cps) => (
+              <button
+                key={cps}
+                className={`chip ${config.cps === cps ? "active" : ""}`}
+                onClick={() => void patch({ cps })}
+              >
+                {cps}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="row" style={{ flexWrap: "nowrap", alignItems: "stretch" }}>
+            <NumberInput
+              value={intervalValue(intervalMs, unit)}
+              min={UNIT_MIN[unit]}
+              max={UNIT_MAX[unit]}
+              step={UNIT_STEP[unit]}
+              onChange={(v) => void patch({ cps: cpsFromInterval(v, unit) }, { debounce: true })}
+            />
+            <div style={{ width: 168, flex: "none" }}>
+              <Segmented
+                value={unit}
+                options={(["ms", "s", "min"] as IntervalUnit[]).map((u) => ({ value: u, label: UNIT_LABEL[u] }))}
+                onChange={setUnit}
+              />
+            </div>
+          </div>
+          <p className="muted mono" style={{ margin: "10px 0 0", fontSize: 12 }}>
+            un clic {intervalMs >= 60000 ? "cada varios minutos" : "cada"}{" "}
+            {intervalMs >= 1000
+              ? `${(intervalMs / 1000).toFixed(intervalMs >= 10000 ? 0 : 1)} s`
+              : `${Math.round(intervalMs)} ms`}{" "}
+            = {formatCps(config.cps)} CPS
+          </p>
+          <div className="chips" style={{ marginTop: 12 }}>
+            {INTERVAL_PRESETS.map((p) => (
+              <button
+                key={p.ms}
+                className={`chip ${Math.abs(intervalMs - p.ms) < 0.5 ? "active" : ""}`}
+                onClick={() => void patch({ cps: cpsFromInterval(p.ms, "ms") })}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
       {config.cps > effectiveCap && (
         <div className="warning" style={{ marginTop: 12 }}>
           <TriangleAlert size={15} />
