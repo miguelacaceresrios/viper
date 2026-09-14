@@ -16,13 +16,16 @@ import {
 import { api } from "../lib/api";
 import { formatCps, formatDuration, formatNumber, keyName, MOUSE_BUTTON_SHORT } from "../lib/format";
 import {
+  baseJitterToRange,
   bestUnit,
   cpsFromInterval,
   cpsToSlider,
   intervalMsFromCps,
   intervalValue,
+  rangeToBaseJitter,
   sliderToCps,
   UNIT_LABEL,
+  UNIT_MS,
   type IntervalUnit,
 } from "../lib/scale";
 import type { ClickerConfig, MouseButton, StopCondition } from "../lib/types";
@@ -94,9 +97,18 @@ export function ClickerPage() {
                 label="Variación"
                 value={Math.round(config.jitter * 100)}
                 min={0}
-                max={50}
+                max={95}
                 onChange={(v) => void patch({ jitter: v / 100 }, { debounce: true })}
               />
+              {config.jitter > 0 &&
+                (() => {
+                  const { minMs, maxMs } = baseJitterToRange(config.cps, config.jitter);
+                  return (
+                    <span className="muted mono" style={{ fontSize: 12 }}>
+                      → cada clic entre {fmtMs(minMs)} y {fmtMs(maxMs)}
+                    </span>
+                  );
+                })()}
             </Field>
             <Field label="Pulsación sostenida" value={`${config.holdMs} ms`}>
               <Slider
@@ -285,12 +297,16 @@ function ActiveProfile({ onSave }: { onSave: () => void }) {
   );
 }
 
+const fmtMs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(ms >= 10000 ? 0 : 1)} s` : `${Math.round(ms)} ms`);
+
 function SpeedCard({ config }: { config: ClickerConfig }) {
   const patch = useApp((s) => s.patchClicker);
   const [mode, setMode] = useState<"cps" | "interval">(config.cps < 1 ? "interval" : "cps");
   const [unit, setUnit] = useState<IntervalUnit>(bestUnit(intervalMsFromCps(config.cps)));
+  const [randomMode, setRandomMode] = useState(config.jitter > 0);
 
   const intervalMs = intervalMsFromCps(config.cps);
+  const { minMs, maxMs } = baseJitterToRange(config.cps, config.jitter);
   const pressMs = config.holdMs * (config.doubleClick ? 2 : 1) + (config.doubleClick ? 25 : 0);
   const effectiveCap = pressMs > 0 ? 1000 / pressMs : Infinity;
 
@@ -346,14 +362,24 @@ function SpeedCard({ config }: { config: ClickerConfig }) {
         </>
       ) : (
         <>
-          <div className="row" style={{ flexWrap: "nowrap", alignItems: "stretch" }}>
-            <NumberInput
-              value={intervalValue(intervalMs, unit)}
-              min={UNIT_MIN[unit]}
-              max={UNIT_MAX[unit]}
-              step={UNIT_STEP[unit]}
-              onChange={(v) => void patch({ cps: cpsFromInterval(v, unit) }, { debounce: true })}
-            />
+          <div
+            className="row"
+            style={{ flexWrap: "nowrap", justifyContent: "space-between", gap: 10, marginBottom: 10 }}
+          >
+            <div style={{ width: 190, flex: "none" }}>
+              <Segmented
+                value={randomMode ? "aleatorio" : "fijo"}
+                options={[
+                  { value: "fijo", label: "Fijo" },
+                  { value: "aleatorio", label: "Aleatorio", title: "Intervalo aleatorio entre dos valores" },
+                ]}
+                onChange={(m) => {
+                  const on = m === "aleatorio";
+                  setRandomMode(on);
+                  void patch({ jitter: on ? (config.jitter > 0 ? config.jitter : 0.2) : 0 });
+                }}
+              />
+            </div>
             <div style={{ width: 168, flex: "none" }}>
               <Segmented
                 value={unit}
@@ -362,24 +388,61 @@ function SpeedCard({ config }: { config: ClickerConfig }) {
               />
             </div>
           </div>
-          <p className="muted mono" style={{ margin: "10px 0 0", fontSize: 12 }}>
-            un clic {intervalMs >= 60000 ? "cada varios minutos" : "cada"}{" "}
-            {intervalMs >= 1000
-              ? `${(intervalMs / 1000).toFixed(intervalMs >= 10000 ? 0 : 1)} s`
-              : `${Math.round(intervalMs)} ms`}{" "}
-            = {formatCps(config.cps)} CPS
-          </p>
-          <div className="chips" style={{ marginTop: 12 }}>
-            {INTERVAL_PRESETS.map((p) => (
-              <button
-                key={p.ms}
-                className={`chip ${Math.abs(intervalMs - p.ms) < 0.5 ? "active" : ""}`}
-                onClick={() => void patch({ cps: cpsFromInterval(p.ms, "ms") })}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
+
+          {randomMode ? (
+            <>
+              <div className="row" style={{ flexWrap: "nowrap", alignItems: "center", gap: 8 }}>
+                <NumberInput
+                  value={intervalValue(minMs, unit)}
+                  min={UNIT_MIN[unit]}
+                  max={UNIT_MAX[unit]}
+                  step={UNIT_STEP[unit]}
+                  onChange={(v) =>
+                    void patch(rangeToBaseJitter(Math.min(v * UNIT_MS[unit], maxMs), maxMs), { debounce: true })
+                  }
+                />
+                <span className="muted" style={{ fontSize: 12 }}>
+                  a
+                </span>
+                <NumberInput
+                  value={intervalValue(maxMs, unit)}
+                  min={UNIT_MIN[unit]}
+                  max={UNIT_MAX[unit]}
+                  step={UNIT_STEP[unit]}
+                  onChange={(v) =>
+                    void patch(rangeToBaseJitter(minMs, Math.max(v * UNIT_MS[unit], minMs)), { debounce: true })
+                  }
+                />
+              </div>
+              <p className="muted mono" style={{ margin: "10px 0 0", fontSize: 12 }}>
+                cada clic entre {fmtMs(minMs)} y {fmtMs(maxMs)} · media {formatCps(config.cps)} CPS
+              </p>
+            </>
+          ) : (
+            <>
+              <NumberInput
+                value={intervalValue(intervalMs, unit)}
+                min={UNIT_MIN[unit]}
+                max={UNIT_MAX[unit]}
+                step={UNIT_STEP[unit]}
+                onChange={(v) => void patch({ cps: cpsFromInterval(v, unit) }, { debounce: true })}
+              />
+              <p className="muted mono" style={{ margin: "10px 0 0", fontSize: 12 }}>
+                un clic cada {fmtMs(intervalMs)} = {formatCps(config.cps)} CPS
+              </p>
+              <div className="chips" style={{ marginTop: 12 }}>
+                {INTERVAL_PRESETS.map((p) => (
+                  <button
+                    key={p.ms}
+                    className={`chip ${Math.abs(intervalMs - p.ms) < 0.5 ? "active" : ""}`}
+                    onClick={() => void patch({ cps: cpsFromInterval(p.ms, "ms") })}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </>
       )}
 

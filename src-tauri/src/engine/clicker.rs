@@ -170,8 +170,10 @@ fn telemetry_loop(active: &AtomicBool, clicks: &AtomicU64, started: Instant, emi
     }
 }
 
-/// Planificador con deadlines absolutos: evita la deriva acumulada y aplica
-/// jitter sin alterar la cadencia media.
+/// Planificador de cadencia. Cada hueco entre clics se sortea uniformemente en
+/// `[interval*(1-jitter), interval*(1+jitter)]`, relativo al objetivo anterior:
+/// la media se conserva y cada intervalo real cae dentro del rango (a diferencia
+/// de perturbar cada deadline absoluto, que duplicaba la dispersión).
 pub struct Schedule {
     interval: Duration,
     jitter: f64,
@@ -184,20 +186,14 @@ impl Schedule {
     }
 
     pub fn next(&mut self, now: Instant, rng: &mut fastrand::Rng) -> Instant {
-        self.base += self.interval;
+        // jitter < 1, así que el factor siempre es positivo.
+        let factor = if self.jitter > 0.0 { 1.0 + self.jitter * (rng.f64() * 2.0 - 1.0) } else { 1.0 };
+        self.base += self.interval.mul_f64(factor);
         // Si el sistema se atrasó mucho, resincroniza en vez de disparar una ráfaga.
         if now > self.base + self.interval * 4 {
             self.base = now;
         }
-        if self.jitter <= 0.0 {
-            return self.base;
-        }
-        let offset = self.interval.as_secs_f64() * self.jitter * (rng.f64() * 2.0 - 1.0);
-        if offset >= 0.0 {
-            self.base + Duration::from_secs_f64(offset)
-        } else {
-            self.base.checked_sub(Duration::from_secs_f64(-offset)).unwrap_or(self.base)
-        }
+        self.base
     }
 }
 
@@ -219,21 +215,27 @@ mod tests {
     }
 
     #[test]
-    fn schedule_jitter_stays_in_bounds_and_keeps_mean() {
+    fn schedule_jitter_gaps_are_uniform_in_range_and_keep_mean() {
         let start = Instant::now();
         let interval = Duration::from_millis(100);
-        let mut schedule = Schedule::new(interval, 0.3, start);
+        let jitter = 0.4;
+        let mut schedule = Schedule::new(interval, jitter, start);
         let mut rng = fastrand::Rng::with_seed(7);
-        let mut total_offset = 0.0;
-        for i in 1..=2000u32 {
-            let target = schedule.next(start, &mut rng);
-            let ideal = start + interval * i;
-            let offset = target.saturating_duration_since(ideal).as_secs_f64()
-                - ideal.saturating_duration_since(target).as_secs_f64();
-            assert!(offset.abs() <= 0.030 + 1e-9, "offset fuera de rango: {offset}");
-            total_offset += offset;
+        let min = interval.as_secs_f64() * (1.0 - jitter);
+        let max = interval.as_secs_f64() * (1.0 + jitter);
+        let n = 4000;
+        let mut prev = start;
+        let mut total = 0.0;
+        for _ in 0..n {
+            // Se pasa el objetivo anterior como "ahora" para no disparar el resync.
+            let target = schedule.next(prev, &mut rng);
+            let gap = target.duration_since(prev).as_secs_f64();
+            assert!(gap >= min - 1e-9 && gap <= max + 1e-9, "hueco fuera del rango: {gap}");
+            total += gap;
+            prev = target;
         }
-        assert!((total_offset / 2000.0).abs() < 0.002, "el jitter sesga la cadencia media");
+        let mean = total / n as f64;
+        assert!((mean - interval.as_secs_f64()).abs() < 0.003, "la media se desvía: {mean}");
     }
 
     #[test]

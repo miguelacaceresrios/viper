@@ -44,3 +44,24 @@ export function bestUnit(ms: number): IntervalUnit {
   if (ms < 60_000) return "s";
   return "min";
 }
+
+// ── Rango aleatorio ↔ base + variación ─────────────────────────────────────
+// El motor guarda una cadencia base (cps) y una variación (jitter, 0–0.95).
+// Un rango [min, max] equivale a base = punto medio y jitter = mitad del ancho
+// relativo, de modo que cada clic cae uniformemente entre min y max.
+
+export const MAX_JITTER = 0.95;
+
+export function baseJitterToRange(cps: number, jitter: number): { minMs: number; maxMs: number } {
+  const base = intervalMsFromCps(cps);
+  const j = Math.max(0, Math.min(jitter, MAX_JITTER));
+  return { minMs: base * (1 - j), maxMs: base * (1 + j) };
+}
+
+export function rangeToBaseJitter(aMs: number, bMs: number): { cps: number; jitter: number } {
+  const min = Math.max(1, Math.min(aMs, bMs));
+  const max = Math.max(min, aMs, bMs);
+  const base = (min + max) / 2;
+  const jitter = max + min > 0 ? Math.min((max - min) / (max + min), MAX_JITTER) : 0;
+  return { cps: base > 0 ? 1000 / base : 0, jitter };
+}

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { bestUnit, cpsFromInterval, cpsToSlider, intervalMsFromCps, intervalValue, sliderToCps } from "./scale";
+import {
+  baseJitterToRange,
+  bestUnit,
+  cpsFromInterval,
+  cpsToSlider,
+  intervalMsFromCps,
+  intervalValue,
+  rangeToBaseJitter,
+  sliderToCps,
+} from "./scale";
 
 describe("escala logarítmica de CPS", () => {
   it("mapea los extremos al inicio y al final del slider", () => {
@@ -44,5 +53,26 @@ describe("intervalo entre clics", () => {
     expect(bestUnit(50)).toBe("ms");
     expect(bestUnit(2000)).toBe("s");
     expect(bestUnit(120_000)).toBe("min");
+  });
+});
+
+describe("rango aleatorio ↔ base + variación", () => {
+  it("convierte base+jitter en un rango simétrico", () => {
+    expect(baseJitterToRange(5, 0.3)).toEqual({ minMs: 140, maxMs: 260 }); // 200 ms ±30%
+    expect(baseJitterToRange(5, 0)).toEqual({ minMs: 200, maxMs: 200 });
+  });
+
+  it("convierte un rango en base (punto medio) + jitter", () => {
+    expect(rangeToBaseJitter(140, 260)).toEqual({ cps: 5, jitter: 0.3 });
+    const wide = rangeToBaseJitter(100, 500);
+    expect(intervalMsFromCps(wide.cps)).toBeCloseTo(300, 6);
+    expect(wide.jitter).toBeCloseTo(0.6666, 3);
+  });
+
+  it("es reversible e ignora el orden de los extremos", () => {
+    const { cps, jitter } = rangeToBaseJitter(260, 140);
+    const range = baseJitterToRange(cps, jitter);
+    expect(range.minMs).toBeCloseTo(140, 6);
+    expect(range.maxMs).toBeCloseTo(260, 6);
   });
 });

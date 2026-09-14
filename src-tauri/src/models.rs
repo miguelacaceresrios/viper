@@ -8,7 +8,8 @@ use std::collections::BTreeMap;
 pub const MIN_CPS: f64 = 0.0002;
 pub const MAX_CPS: f64 = 1000.0;
 pub const MAX_HOLD_MS: u32 = 1000;
-pub const MAX_JITTER: f64 = 0.5;
+// Hasta ±95%: permite rangos aleatorios amplios (p. ej. mín = 5% del máximo).
+pub const MAX_JITTER: f64 = 0.95;
 
 // Códigos de tecla virtual de Windows usados como valores por defecto.
 pub const VK_F6: u16 = 0x75;
