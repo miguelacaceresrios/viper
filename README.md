@@ -53,7 +53,7 @@ El motor se reescribió en Rust sobre APIs nativas de Windows, y la interfaz es 
 - **Parada de emergencia** global (F8 por defecto).
 - **Failsafe de esquina**: llevar el cursor a la esquina superior izquierda detiene todo.
 - **Cuenta atrás** al iniciar desde la ventana.
-- Al cerrar la app se detienen todos los motores.
+- **Bandeja del sistema**: cerrar la ventana minimiza a la bandeja y el atajo F6 sigue disponible en segundo plano; se sale del todo desde el menú de la bandeja.
 
 ## Rendimiento
 
@@ -97,6 +97,7 @@ Un atajo sin modificadores también funciona con Shift o Ctrl pulsados (por ejem
 │       ├── input/            SendInput, hooks de bajo nivel y temporizador preciso
 │       ├── engine/           Motores: clicker, reproductor y grabador
 │       ├── foreground.rs     Detección del juego en primer plano
+│       ├── tray.rs           Icono y menú de la bandeja del sistema
 │       ├── hotkeys.rs        Resolución de atajos, modo mantener y captura
 │       ├── state.rs          Orquestación, persistencia y eventos
 │       ├── commands.rs       Comandos IPC

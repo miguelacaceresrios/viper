@@ -87,6 +87,10 @@ export function SettingsPage() {
           title="Siempre visible"
           description="Mantiene Viper por encima de otras ventanas (útil en modo ventana sin bordes)."
         />
+        <p className="muted" style={{ fontSize: 12.5, margin: "10px 0 0" }}>
+          Al cerrar la ventana, Viper se minimiza a la bandeja del sistema y sigue activo: el atajo F6 funciona y puedes
+          volver a abrirlo desde el icono. Para salir del todo, usa «Salir» en el menú de la bandeja.
+        </p>
         <Field label="Datos locales">
           <div className="path">{dataDir}</div>
         </Field>

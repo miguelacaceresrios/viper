@@ -13,6 +13,7 @@ mod models;
 mod presets;
 mod state;
 mod storage;
+mod tray;
 
 use state::AppState;
 use std::time::Duration;
@@ -47,12 +48,16 @@ pub fn run() {
             hotkeys::spawn_dispatcher(app.handle().clone(), receiver);
             input::hook::install(sender)?;
             spawn_foreground_watcher(app.handle().clone());
+            tray::build(app)?;
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Nunca dejar el motor disparando con la ventana cerrada.
-            if let tauri::WindowEvent::CloseRequested { .. } = event {
-                window.state::<AppState>().stop_all(models::StopReason::Manual);
+            // Cerrar la ventana la esconde en la bandeja en vez de salir, para que
+            // el atajo global (F6) siga disponible. Se sale de verdad desde el
+            // menú de la bandeja ("Salir").
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
             }
         })
         .invoke_handler(tauri::generate_handler![
