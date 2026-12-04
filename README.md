@@ -5,7 +5,12 @@
 **Suite de automatización para juegos en Windows**
 Autoclicker de precisión · Grabador de macros · Perfiles por juego · Test de CPS
 
-`Tauri 2` · `Rust` · `React 19` · `TypeScript`
+[![CI](https://github.com/miguelacaceresrios/viper/actions/workflows/ci.yml/badge.svg)](https://github.com/miguelacaceresrios/viper/actions/workflows/ci.yml)
+![Windows](https://img.shields.io/badge/plataforma-Windows%2010%20%7C%2011-0078D6?logo=windows)
+![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+[![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-green.svg)](LICENSE)
 
 </div>
 
