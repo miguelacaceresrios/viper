@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../lib/api";
+import { listenDomCapture } from "../lib/capture";
 import type { Hotkey } from "../lib/types";
 import { useApp } from "../store/useApp";
 
@@ -20,12 +21,21 @@ export function useInputCapture() {
     (document.activeElement as HTMLElement | null)?.blur();
     active.current = true;
     setCapturing(true);
+    let stopDom = () => {};
     try {
-      return await api.captureHotkey();
-    } catch (err) {
-      useApp.getState().notify("error", errorMessage(err));
-      return null;
+      // Dos vías en paralelo, gana la primera: el hook global del backend (que
+      // además suspende los atajos mientras dura) y los eventos de esta ventana,
+      // que tiene el foco mientras se asigna la tecla.
+      return await new Promise<Hotkey | null>((resolve) => {
+        stopDom = listenDomCapture(resolve);
+        api.captureHotkey().then(resolve, (err) => {
+          useApp.getState().notify("error", errorMessage(err));
+          resolve(null);
+        });
+      });
     } finally {
+      stopDom();
+      void api.cancelCapture();
       active.current = false;
       setCapturing(false);
     }
