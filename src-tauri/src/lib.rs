@@ -24,13 +24,10 @@ const FOREGROUND_POLL: Duration = Duration::from_millis(800);
 
 pub fn run() {
     tauri::Builder::default()
-        // Debe registrarse el primero: si ya hay una instancia, se enfoca en vez de abrir otra.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
-        }))
+        // Debe registrarse el primero: si ya hay una instancia, se muestra y enfoca en vez
+        // de abrir otra. Hace falta `show()` además de `unminimize()`, porque al cerrar la
+        // ventana se oculta en la bandeja y una ventana oculta no reaparece al enfocarla.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| tray::show_window(app)))
         .plugin(tauri_plugin_log::Builder::new().level(log::LevelFilter::Info).build())
         .setup(|app| {
             let state = AppState::new(app.handle().clone())?;
