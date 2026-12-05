@@ -145,6 +145,17 @@ npm run bench        # benchmark de precisión del temporizador
 
 La CI de GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) ejecuta tipos, lint, tests de front y back, clippy con `-D warnings` y empaqueta los instaladores.
 
+### Publicar una versión
+
+```bash
+npm run release              # 1.0.1 → 1.0.2 (también: minor, major o una versión exacta)
+npm run release -- --dry-run # muestra qué haría sin tocar nada
+npm run app:install          # compila e instala la versión actual en esta PC
+```
+
+`release` actualiza la versión en `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml` y `Cargo.lock`, hace commit, crea la etiqueta `vX.Y.Z` y la sube.
+La etiqueta dispara [`release.yml`](.github/workflows/release.yml), que pasa los tests, compila los instaladores y los publica en [Releases](https://github.com/miguelacaceresrios/viper/releases).
+
 ## Juego limpio
 
 Viper simula entrada de teclado y ratón a nivel de sistema. En juegos online competitivos o con anticheat, los autoclickers y las macros pueden infringir los términos de servicio.
