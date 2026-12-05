@@ -39,6 +39,9 @@
         "installMode": "currentUser",
         "languages": ["Spanish"],
         "displayLanguageSelector": false
+      },
+      "wix": {
+        "language": "es-ES"
       }
     }
   },
