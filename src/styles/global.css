@@ -128,10 +128,12 @@ button:disabled {
   border-radius: 9px;
   display: grid;
   place-items: center;
-  background: linear-gradient(160deg, #1a231f, #070908);
-  border: 1px solid rgba(43, 220, 122, 0.4);
-  color: var(--accent);
+  background: linear-gradient(160deg, #7cf7b0, var(--accent) 55%, #18a85a);
+  color: var(--accent-ink);
   font: 800 18px var(--font-display);
+  box-shadow:
+    0 0 0 1px rgba(124, 247, 176, 0.35) inset,
+    0 4px 18px rgba(43, 220, 122, 0.28);
 }
 
 .brand-name {
@@ -237,6 +239,10 @@ button:disabled {
   flex: 1;
   overflow-y: auto;
   padding: 22px 26px 40px;
+}
+
+.content > * {
+  animation: rise 0.18s ease-out;
 }
 
 /* ── Primitivas ─────────────────────────────────────────────────────────── */
@@ -857,11 +863,26 @@ button.chip.active {
   margin-top: 1px;
 }
 
+/* Mosaico por columnas: cada tarjeta ocupa su alto, sin huecos entre filas. */
 .settings-grid {
+  columns: 2 320px;
+  column-gap: 16px;
+}
+
+.settings-grid > * {
+  break-inside: avoid;
+  margin-bottom: 16px;
+}
+
+.form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+
+.form-grid > .field + .field {
+  margin-top: 0;
 }
 
 .countdown {
@@ -1159,6 +1180,11 @@ button.chip.active {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
   gap: 8px;
+}
+
+/* Si queda una marca sola en la última fila, ocupa todo el ancho. */
+.best-list > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 /* ── Ajustes ────────────────────────────────────────────────────────────── */

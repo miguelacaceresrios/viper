@@ -199,7 +199,7 @@ function MacroEditor({ macro }: { macro: Macro }) {
           </div>
         )}
 
-        <div className="settings-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))" }}>
+        <div className="form-grid">
           <Field label="Repeticiones" value={draft.repeat === 0 ? "∞" : undefined}>
             <NumberInput
               value={draft.repeat}
@@ -209,7 +209,7 @@ function MacroEditor({ macro }: { macro: Macro }) {
               onChange={(repeat) => setDraft({ ...draft, repeat: Math.round(repeat) })}
             />
           </Field>
-          <Field label="Velocidad" value={`${draft.speed}×`}>
+          <Field label="Velocidad">
             <NumberInput
               value={draft.speed}
               min={0.1}

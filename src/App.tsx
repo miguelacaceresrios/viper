@@ -123,7 +123,7 @@ function Shell() {
           </div>
           <StatusPills />
         </header>
-        <div className="content">
+        <div className="content" key={current.id}>
           <Current />
         </div>
       </main>

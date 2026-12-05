@@ -22,7 +22,7 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="settings-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
+    <div className="settings-grid">
       <Card
         title="Atajos globales"
         icon={<Keyboard size={17} />}
@@ -90,7 +90,7 @@ export function SettingsPage() {
           title="Siempre visible"
           description="Mantiene Viper por encima de otras ventanas (útil en modo ventana sin bordes)."
         />
-        <p className="muted" style={{ fontSize: 12.5, margin: "10px 0 0" }}>
+        <p className="muted" style={{ fontSize: 12.5, margin: "12px 0 16px" }}>
           Al cerrar la ventana, Viper se minimiza a la bandeja del sistema y sigue activo: el atajo F6 funciona y puedes
           volver a abrirlo desde el icono. Para salir del todo, usa «Salir» en el menú de la bandeja.
         </p>

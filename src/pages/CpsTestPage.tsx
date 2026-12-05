@@ -224,7 +224,7 @@ export function CpsTestPage() {
             {DURATIONS.map((d) => (
               <div key={d} className="metric" style={d === durationKey ? { borderColor: "var(--accent)" } : undefined}>
                 <div className="metric-value">{stats.cpsTestBest[d]?.toFixed(2) ?? "—"}</div>
-                <div className="metric-label">{d} segundos</div>
+                <div className="metric-label">{d === "1" ? "1 segundo" : `${d} segundos`}</div>
               </div>
             ))}
           </div>

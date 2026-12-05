@@ -12,7 +12,29 @@ Autoclicker de precisión · Grabador de macros · Perfiles por juego · Test de
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-green.svg)](LICENSE)
 
+<br>
+
+<a href="https://github.com/miguelacaceresrios/viper/releases/latest"><img src="https://img.shields.io/badge/Descargar_para_Windows-2bdc7a?style=for-the-badge&logo=windows&logoColor=04130a&labelColor=2bdc7a&color=1fae5e" alt="Descargar Viper para Windows" height="44"></a>
+
+<sub>Windows 10 / 11 · 64 bits · se actualiza sola</sub>
+
+<br><br>
+
+<img src="assets/screenshot.png" alt="Pantalla del autoclicker de Viper" width="90%">
+
 </div>
+
+---
+
+## Descarga e instalación
+
+1. Entra a la [**última versión**](https://github.com/miguelacaceresrios/viper/releases/latest) y descarga `Viper_x.y.z_x64-setup.exe`.
+2. Ábrelo. Se instala para tu usuario, sin pedir permisos de administrador.
+3. Si Windows muestra _«Windows protegió su PC»_, pulsa **Más información → Ejecutar de todas formas**. Aparece porque el instalador no tiene un certificado de firma de código comercial.
+
+Listo: Viper queda en el menú Inicio y, a partir de ahí, **se actualiza solo**. Cuando hay una versión nueva aparece un aviso en la barra lateral; un clic y se descarga, instala y reinicia.
+
+> ¿Prefieres un `.msi` para instalar en varias PCs? También está en cada versión.
 
 ---
 
