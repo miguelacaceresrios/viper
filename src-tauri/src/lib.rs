@@ -29,7 +29,9 @@ pub fn run() {
         // ventana se oculta en la bandeja y una ventana oculta no reaparece al enfocarla.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| tray::show_window(app)))
         .plugin(tauri_plugin_log::Builder::new().level(log::LevelFilter::Info).build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
+            app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             let state = AppState::new(app.handle().clone())?;
             let always_on_top = state.settings().always_on_top;
             app.manage(state);

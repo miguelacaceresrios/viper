@@ -1,7 +1,10 @@
-import { BarChart3, Keyboard, ShieldAlert, SlidersHorizontal } from "lucide-react";
+import { useEffect } from "react";
+import { BarChart3, Download, Keyboard, RefreshCw, ShieldAlert, SlidersHorizontal } from "lucide-react";
+import { getVersion } from "@tauri-apps/api/app";
 import { api } from "../lib/api";
 import { formatNumber } from "../lib/format";
 import { useApp } from "../store/useApp";
+import { useUpdater } from "../store/useUpdater";
 import { HotkeyInput } from "../components/HotkeyInput";
 import { Card, ConfirmButton, Field, Kbd, Slider, Toggle } from "../components/ui";
 
@@ -121,6 +124,8 @@ export function SettingsPage() {
         </div>
       </Card>
 
+      <UpdatesCard />
+
       <Card title="Juego limpio">
         <p className="muted" style={{ margin: 0, fontSize: 13 }}>
           Viper simula entrada de teclado y ratón a nivel de sistema. En juegos online competitivos o con anticheat, el
@@ -129,5 +134,64 @@ export function SettingsPage() {
         </p>
       </Card>
     </div>
+  );
+}
+
+function UpdatesCard() {
+  const { status, currentVersion, update, progress, error, check, install } = useUpdater();
+
+  useEffect(() => {
+    if (!currentVersion) void getVersion().then((v) => useUpdater.setState({ currentVersion: v }));
+  }, [currentVersion]);
+
+  const message: Record<typeof status, string> = {
+    idle: "Viper busca versiones nuevas al abrirse y cada 6 horas.",
+    checking: "Buscando…",
+    upToDate: "Tienes la última versión.",
+    available: `Hay una versión nueva: v${update?.version ?? ""}.`,
+    downloading: `Descargando e instalando${progress !== null ? ` · ${Math.round(progress * 100)} %` : "…"}`,
+    error: `No se pudo actualizar: ${error ?? "error desconocido"}`,
+  };
+
+  return (
+    <Card
+      title="Actualizaciones"
+      icon={<RefreshCw size={17} />}
+      actions={
+        status === "available" ? (
+          <button className="btn primary sm" onClick={() => void install()}>
+            <Download size={14} /> Actualizar
+          </button>
+        ) : (
+          <button
+            className="btn ghost sm"
+            disabled={status === "checking" || status === "downloading"}
+            onClick={() => void check()}
+          >
+            Buscar ahora
+          </button>
+        )
+      }
+    >
+      <Field label="Versión instalada">
+        <div className="path">{currentVersion ? `v${currentVersion}` : "…"}</div>
+      </Field>
+      <p
+        className="muted"
+        style={{ fontSize: 12.5, margin: 0, color: status === "error" ? "var(--danger)" : undefined }}
+      >
+        {message[status]}
+      </p>
+      {status === "available" && update?.body && (
+        <pre className="muted" style={{ fontSize: 12, whiteSpace: "pre-wrap", margin: "10px 0 0" }}>
+          {update.body}
+        </pre>
+      )}
+      {status === "available" && (
+        <p className="muted" style={{ fontSize: 12, margin: "8px 0 0" }}>
+          Al actualizar se detienen el autoclicker y las macros, y Viper se reinicia solo.
+        </p>
+      )}
+    </Card>
   );
 }

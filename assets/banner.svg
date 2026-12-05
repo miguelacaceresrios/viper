@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-label="Viper">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2bdc7a" stop-opacity="0.24"/>
+      <stop offset="60%" stop-color="#2bdc7a" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#2bdc7a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7cf7b0"/>
+      <stop offset="100%" stop-color="#2bdc7a"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#2bdc7a" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="320" rx="20" fill="#0b0e0d"/>
+  <rect width="1280" height="320" rx="20" fill="url(#grid)"/>
+  <ellipse cx="640" cy="160" rx="520" ry="150" fill="url(#glow)"/>
+  <text x="649" y="160" text-anchor="middle" dominant-baseline="central"
+        font-family="'Segoe UI', Inter, 'Helvetica Neue', Arial, sans-serif"
+        font-size="148" font-weight="800" letter-spacing="18" fill="url(#title)">VIPER</text>
+  <rect x="0.5" y="0.5" width="1279" height="319" rx="20" fill="none" stroke="#2bdc7a" stroke-opacity="0.35"/>
+</svg>

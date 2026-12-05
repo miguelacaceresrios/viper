@@ -6,6 +6,7 @@
 
 import { execSync, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
 const skipBuild = process.argv.includes("--skip-build");
@@ -19,8 +20,18 @@ if (process.platform !== "win32") {
 }
 
 if (!skipBuild) {
-  console.log(`Compilando Viper ${version}…`);
-  execSync("npm run app:build", { stdio: "inherit" });
+  // Con la clave de firma local se generan también los artefactos del actualizador;
+  // sin ella se compila igual, solo que sin firmar.
+  const key = join(homedir(), ".tauri", "viper.key");
+  const signed = existsSync(key) || !!process.env.TAURI_SIGNING_PRIVATE_KEY;
+  const env = { ...process.env };
+  if (!env.TAURI_SIGNING_PRIVATE_KEY && signed) {
+    env.TAURI_SIGNING_PRIVATE_KEY = readFileSync(key, "utf8").trim();
+    env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ??= "";
+  }
+  console.log(`Compilando Viper ${version}${signed ? " (firmado)" : ""}…`);
+  const extra = signed ? "" : " -- --config src-tauri/tauri.nosign.conf.json";
+  execSync(`npm run app:build${extra}`, { stdio: "inherit", env });
 }
 if (!existsSync(setup)) {
   console.error(`✖ No existe ${setup}. Compila primero (sin --skip-build).`);

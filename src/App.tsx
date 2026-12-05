@@ -1,8 +1,9 @@
 import { useEffect, type ComponentType } from "react";
-import { Gamepad2, Layers, MousePointerClick, OctagonX, Settings, Trophy } from "lucide-react";
+import { Download, Gamepad2, Layers, MousePointerClick, OctagonX, Settings, Trophy } from "lucide-react";
 import { api } from "./lib/api";
 import { formatNumber } from "./lib/format";
 import { useApp, type Page } from "./store/useApp";
+import { UPDATE_CHECK_INTERVAL_MS, useUpdater } from "./store/useUpdater";
 import { Toasts } from "./components/Toasts";
 import { Kbd } from "./components/ui";
 import { ClickerPage } from "./pages/ClickerPage";
@@ -101,6 +102,15 @@ function Shell() {
   const page = useApp((s) => s.page);
   const current = PAGES.find((p) => p.id === page) ?? PAGES[0];
   const Current = current.component;
+  const checkForUpdate = useUpdater((s) => s.check);
+
+  // Busca actualizaciones al abrir y cada pocas horas (no en desarrollo).
+  useEffect(() => {
+    if (import.meta.env.DEV) return;
+    void checkForUpdate(true);
+    const timer = setInterval(() => void checkForUpdate(true), UPDATE_CHECK_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [checkForUpdate]);
 
   return (
     <div className="app">
@@ -156,11 +166,38 @@ function Sidebar() {
           {badge(id)}
         </button>
       ))}
+      <UpdateNotice />
       <div className="sidebar-footer">
         <strong>{formatNumber(lifetime)}</strong>
         clics automatizados
       </div>
     </nav>
+  );
+}
+
+/** Aviso en la barra lateral cuando hay una versión nueva. */
+function UpdateNotice() {
+  const status = useUpdater((s) => s.status);
+  const update = useUpdater((s) => s.update);
+  const progress = useUpdater((s) => s.progress);
+  const install = useUpdater((s) => s.install);
+
+  if (status === "downloading") {
+    return (
+      <div className="update-notice">
+        <Download size={16} />
+        <span>Actualizando{progress !== null ? ` · ${Math.round(progress * 100)} %` : "…"}</span>
+      </div>
+    );
+  }
+  if (status !== "available" || !update) return null;
+  return (
+    <button className="update-notice" onClick={() => void install()} title="Descarga, instala y reinicia Viper">
+      <Download size={16} />
+      <span>
+        Actualizar a <strong>v{update.version}</strong>
+      </span>
+    </button>
   );
 }
 

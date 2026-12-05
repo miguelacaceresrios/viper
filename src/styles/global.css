@@ -1338,3 +1338,33 @@ button.chip.active {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Aviso de actualización en la barra lateral */
+.update-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+button.update-notice {
+  cursor: pointer;
+}
+
+button.update-notice:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.update-notice + .sidebar-footer {
+  margin-top: 0;
+}

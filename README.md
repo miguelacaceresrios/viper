@@ -1,6 +1,6 @@
 <div align="center">
 
-# Viper
+<img src="assets/banner.svg" alt="Viper" width="100%">
 
 **Suite de automatización para juegos en Windows**
 Autoclicker de precisión · Grabador de macros · Perfiles por juego · Test de CPS
@@ -154,7 +154,13 @@ npm run app:install          # compila e instala la versión actual en esta PC
 ```
 
 `release` actualiza la versión en `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml` y `Cargo.lock`, hace commit, crea la etiqueta `vX.Y.Z` y la sube.
-La etiqueta dispara [`release.yml`](.github/workflows/release.yml), que pasa los tests, compila los instaladores y los publica en [Releases](https://github.com/miguelacaceresrios/viper/releases).
+La etiqueta dispara [`release.yml`](.github/workflows/release.yml), que pasa los tests, compila y firma los instaladores y los publica en [Releases](https://github.com/miguelacaceresrios/viper/releases) junto con `latest.json`.
+
+### Actualizaciones automáticas
+
+Viper busca una versión nueva al abrirse y cada 6 horas. Si la encuentra, muestra un aviso en la barra lateral y en **Ajustes → Actualizaciones**; al aceptar, detiene los motores, descarga el instalador, comprueba su firma e instala y reinicia la app.
+
+Las actualizaciones se firman con una clave privada que no está en el repositorio. GitHub Actions la lee del secreto `TAURI_SIGNING_PRIVATE_KEY`, y en local `npm run app:install` la busca en `~/.tauri/viper.key`.
 
 ## Juego limpio
 

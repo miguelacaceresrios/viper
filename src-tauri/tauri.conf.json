@@ -29,6 +29,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": ["nsis", "msi"],
     "category": "Utility",
     "shortDescription": "Autoclicker, macros y perfiles para juegos",
@@ -39,6 +40,13 @@
         "languages": ["Spanish"],
         "displayLanguageSelector": false
       }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQxRUIwOUM0QkFGQkNBMDgKUldRSXl2dTZ4QW5yUVNwMGFVSjhrVGp1UHFXOWFnSitmblpZWnQ3K09JbVBucGxlQWtwdHJidVEK",
+      "endpoints": ["https://github.com/miguelacaceresrios/viper/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
     }
   }
 }
