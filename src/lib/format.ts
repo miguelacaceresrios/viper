@@ -188,3 +188,12 @@ export function formatDuration(ms: number): string {
 export function macroDurationMs(events: { delayMs: number }[], speed = 1): number {
   return events.reduce((sum, e) => sum + e.delayMs, 0) / Math.max(speed, 0.1);
 }
+
+/** Tono de color estable para un juego (0–359), derivado de su nombre. Sin juego: el verde de la app. */
+export function gameHue(game: string): number {
+  const name = game.trim().toLowerCase();
+  if (!name) return 148;
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
+  return hash % 360;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { hotkeyParts } from "../lib/format";
 import type { Hotkey } from "../lib/types";
@@ -9,6 +9,7 @@ export function Card({
   actions,
   hint,
   className = "",
+  style,
   children,
 }: {
   title?: string;
@@ -16,10 +17,11 @@ export function Card({
   actions?: ReactNode;
   hint?: ReactNode;
   className?: string;
+  style?: CSSProperties;
   children: ReactNode;
 }) {
   return (
-    <section className={`card ${className}`}>
+    <section className={`card ${className}`} style={style}>
       {title && (
         <header className="card-header">
           {icon && <span className="card-icon">{icon}</span>}

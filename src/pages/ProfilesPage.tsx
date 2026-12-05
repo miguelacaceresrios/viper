@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { Check, ClipboardPaste, Copy, Gamepad2, Pencil, Plus, Trash } from "lucide-react";
 import { api } from "../lib/api";
-import { configSummary } from "../lib/format";
+import { configSummary, formatCps, gameHue } from "../lib/format";
 import type { Profile } from "../lib/types";
 import { useApp } from "../store/useApp";
 import { Card, ConfirmButton, EmptyState, Field, Kbd, Modal } from "../components/ui";
@@ -91,17 +91,30 @@ function ProfileCard({ profile, active, onEdit }: { profile: Profile; active: bo
   };
 
   return (
-    <Card className={`profile-card ${active ? "active" : ""}`}>
-      <div>
-        <div className="profile-game">{profile.game || "General"}</div>
-        <div className="profile-name">{profile.name}</div>
+    <Card
+      className={`profile-card ${active ? "active" : ""}`}
+      style={{ "--game-hue": gameHue(profile.game) } as CSSProperties}
+    >
+      <div className="profile-head">
+        <div>
+          <div className="profile-game">{profile.game || "General"}</div>
+          <div className="profile-name">{profile.name}</div>
+        </div>
+        {profile.config.cps >= 1 && (
+          <div className="profile-cps" title="Clics por segundo">
+            <strong>{formatCps(profile.config.cps)}</strong>
+            <span>CPS</span>
+          </div>
+        )}
       </div>
       <div className="chips">
-        {configSummary(profile.config).map((item) => (
-          <span key={item} className="chip static">
-            {item}
-          </span>
-        ))}
+        {configSummary(profile.config)
+          .filter((_, i) => i > 0 || profile.config.cps < 1)
+          .map((item) => (
+            <span key={item} className="chip static">
+              {item}
+            </span>
+          ))}
         {profile.config.jitter > 0 && <span className="chip static">±{Math.round(profile.config.jitter * 100)}%</span>}
         {profile.matchProcess && (
           <span className="chip static" style={{ color: "var(--accent)" }} title="Se aplica solo con este juego">

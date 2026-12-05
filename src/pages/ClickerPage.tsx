@@ -181,9 +181,9 @@ function EnginePanel({
       <div className="gauge">
         <GaugeRing ratio={ratio} running={running} />
         <div className="gauge-center">
-          <div className="gauge-value">{running ? formatCps(cps) : "—"}</div>
-          <div className="gauge-unit">CPS REAL</div>
-          <div className="gauge-target">objetivo {formatCps(config.cps)}</div>
+          <div className={`gauge-value ${running ? "" : "idle"}`}>{formatCps(running ? cps : config.cps)}</div>
+          <div className="gauge-unit">{running ? "CPS REAL" : "CPS OBJETIVO"}</div>
+          <div className="gauge-target">{running ? `objetivo ${formatCps(config.cps)}` : "listo para iniciar"}</div>
         </div>
       </div>
 
@@ -215,10 +215,16 @@ function EnginePanel({
   );
 }
 
+/** Posición del objetivo en el arco: la escala llega a 1.2× el objetivo. */
+const TARGET_RATIO = 1 / 1.2;
+
 function GaugeRing({ ratio, running }: { ratio: number; running: boolean }) {
   const radius = 100;
   const circumference = 2 * Math.PI * radius;
   const arc = circumference * 0.75;
+  // El SVG está girado 135°: el ángulo 0 es el inicio del arco.
+  const angle = 2 * Math.PI * 0.75 * TARGET_RATIO;
+  const marker = { x: 115 + radius * Math.cos(angle), y: 115 + radius * Math.sin(angle) };
   return (
     <svg viewBox="0 0 230 230" aria-hidden="true">
       <circle
@@ -246,6 +252,21 @@ function GaugeRing({ ratio, running }: { ratio: number; running: boolean }) {
           filter: running ? "drop-shadow(0 0 6px rgba(43,220,122,0.6))" : undefined,
         }}
       />
+      {!running && (
+        // En reposo, un trazo tenue muestra hasta dónde llegará la aguja.
+        <circle
+          cx="115"
+          cy="115"
+          r={radius}
+          fill="none"
+          stroke="var(--accent)"
+          strokeOpacity="0.18"
+          strokeWidth="10"
+          strokeLinecap="round"
+          strokeDasharray={`${arc * TARGET_RATIO} ${circumference}`}
+        />
+      )}
+      <circle cx={marker.x} cy={marker.y} r="6" fill="var(--bg)" stroke="var(--accent)" strokeWidth="3" />
     </svg>
   );
 }

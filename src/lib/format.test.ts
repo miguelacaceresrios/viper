@@ -4,6 +4,7 @@ import {
   configSummary,
   formatDuration,
   formatHotkey,
+  gameHue,
   keyName,
   macroDurationMs,
   sameHotkey,
@@ -73,5 +74,19 @@ describe("resumen de configuración", () => {
       stop: { type: "never" },
     } as ClickerConfig;
     expect(configSummary(config)).toEqual(["20 CPS", "Clic izquierdo", "Alternar", "Sin límite"]);
+  });
+});
+
+describe("color por juego", () => {
+  it("es estable y está en rango", () => {
+    expect(gameHue("Minecraft")).toBe(gameHue("  minecraft "));
+    for (const game of ["Minecraft", "Roblox", "Cookie Clicker", "Terraria"]) {
+      expect(gameHue(game)).toBeGreaterThanOrEqual(0);
+      expect(gameHue(game)).toBeLessThan(360);
+    }
+  });
+
+  it("sin juego usa el verde de la app", () => {
+    expect(gameHue("")).toBe(148);
   });
 });

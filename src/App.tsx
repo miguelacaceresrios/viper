@@ -1,4 +1,5 @@
 import { useEffect, type ComponentType } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { Download, Gamepad2, Layers, MousePointerClick, OctagonX, Settings, Trophy } from "lucide-react";
 import { api } from "./lib/api";
 import { formatNumber } from "./lib/format";
@@ -137,6 +138,11 @@ function Sidebar() {
   const setPage = useApp((s) => s.setPage);
   const status = useApp((s) => s.status);
   const lifetime = useApp((s) => s.stats.lifetimeClicks);
+  const version = useUpdater((s) => s.currentVersion);
+
+  useEffect(() => {
+    if (!version) void getVersion().then((v) => useUpdater.setState({ currentVersion: v }));
+  }, [version]);
 
   const badge = (id: Page) => {
     if (id === "clicker" && status.clickerRunning) return <span className="nav-badge" />;
@@ -170,6 +176,7 @@ function Sidebar() {
       <div className="sidebar-footer">
         <strong>{formatNumber(lifetime)}</strong>
         clics automatizados
+        {version && <div className="sidebar-version">Viper v{version}</div>}
       </div>
     </nav>
   );

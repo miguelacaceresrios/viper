@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { ClipboardPaste, Copy, Layers, Play, Plus, Repeat, Square, Trash, X } from "lucide-react";
+import { ClipboardPaste, Copy, Play, Plus, Repeat, Square, Trash, X } from "lucide-react";
 import { api } from "../lib/api";
 import { actionName, formatDuration, formatNumber, macroDurationMs } from "../lib/format";
 import type { Macro, MacroEvent } from "../lib/types";
 import { useApp } from "../store/useApp";
 import { HotkeyInput } from "../components/HotkeyInput";
-import { Card, ConfirmButton, EmptyState, Field, Kbd, Modal, NumberInput, Toggle } from "../components/ui";
+import { Card, ConfirmButton, Field, Kbd, Modal, NumberInput, Toggle } from "../components/ui";
 
 const PAGE_SIZE = 300;
 
@@ -13,7 +13,8 @@ export function MacrosPage() {
   const macros = useApp((s) => s.macros);
   const [selectedId, setSelectedId] = useState<string | null>(macros[0]?.id ?? null);
   const [importOpen, setImportOpen] = useState(false);
-  const selected = macros.find((m) => m.id === selectedId) ?? null;
+  // Sin selección válida se muestra la última grabada (p. ej. la primera, grabada con el atajo).
+  const selected = macros.find((m) => m.id === selectedId) ?? macros[macros.length - 1] ?? null;
 
   return (
     <div className="macro-layout">
@@ -28,17 +29,71 @@ export function MacrosPage() {
         <MacroList macros={macros} selectedId={selected?.id ?? null} onSelect={setSelectedId} />
       </div>
 
-      {selected ? (
-        <MacroEditor key={selected.id} macro={selected} />
-      ) : (
-        <EmptyState icon={<Layers size={30} />} title="Aún no hay macros">
-          Pulsa <strong>Grabar</strong> o tu atajo de grabación, juega con normalidad y vuelve a pulsarlo para guardar
-          la secuencia.
-        </EmptyState>
-      )}
+      {selected ? <MacroEditor key={selected.id} macro={selected} /> : <MacrosWelcome onRecorded={setSelectedId} />}
 
       {importOpen && <ImportMacrosModal onClose={() => setImportOpen(false)} />}
     </div>
+  );
+}
+
+function MacrosWelcome({ onRecorded }: { onRecorded: (id: string) => void }) {
+  const recording = useApp((s) => s.status.recording);
+  const recordHotkey = useApp((s) => s.settings?.recordHotkey);
+  const run = useApp((s) => s.run);
+
+  const toggle = async () => {
+    if (!recording) return run(api.startRecording);
+    const macro = await run(api.stopRecording);
+    if (macro) onRecorded(macro.id);
+  };
+
+  return (
+    <div className="macros-welcome">
+      <MacroIllustration />
+      <h2>Graba tu primera macro</h2>
+      <p className="muted">Viper repite exactamente lo que hagas con el teclado y el ratón, con los mismos tiempos.</p>
+      <ol className="welcome-steps">
+        <li>
+          Pulsa <strong>Grabar</strong> o <Kbd hotkey={recordHotkey} /> desde el juego.
+        </li>
+        <li>Juega con normalidad: se guardan teclas, clics y esperas.</li>
+        <li>Vuelve a pulsarlo para terminar y editar la secuencia.</li>
+      </ol>
+      <button className={`btn lg ${recording ? "danger" : "primary"}`} onClick={toggle}>
+        <span className="rec-dot" />
+        {recording ? "Terminar grabación" : "Grabar mi primera macro"}
+      </button>
+    </div>
+  );
+}
+
+/** Ilustración: una línea de tiempo con teclas y un clic. */
+function MacroIllustration() {
+  const keys = [
+    { x: 8, label: "W" },
+    { x: 58, label: "A" },
+    { x: 108, label: "1" },
+  ];
+  return (
+    <svg className="welcome-art" viewBox="0 0 220 96" aria-hidden="true">
+      <line x1="4" y1="78" x2="216" y2="78" stroke="var(--border-strong)" strokeWidth="2" strokeDasharray="4 5" />
+      {keys.map(({ x, label }, i) => (
+        <g key={label} style={{ animationDelay: `${i * 0.25}s` }} className="welcome-key">
+          <rect x={x} y="22" width="40" height="40" rx="7" fill="var(--surface-2)" stroke="var(--border-strong)" />
+          <rect x={x} y="22" width="40" height="34" rx="7" fill="var(--surface-3)" />
+          <text x={x + 20} y="45" textAnchor="middle" fill="var(--text)" fontSize="15" fontWeight="700">
+            {label}
+          </text>
+          <circle cx={x + 20} cy="78" r="4" fill="var(--accent)" />
+        </g>
+      ))}
+      <g className="welcome-key" style={{ animationDelay: "0.75s" }}>
+        <rect x="164" y="16" width="34" height="48" rx="14" fill="var(--surface-2)" stroke="var(--border-strong)" />
+        <line x1="181" y1="16" x2="181" y2="36" stroke="var(--border-strong)" />
+        <path d="M164 36 V30 A14 14 0 0 1 181 16 V36 Z" fill="var(--accent)" opacity="0.85" />
+        <circle cx="181" cy="78" r="4" fill="var(--accent)" />
+      </g>
+    </svg>
   );
 }
 
