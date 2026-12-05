@@ -29,10 +29,64 @@ fn is_modifier(vk: u16) -> bool {
     CTRL_KEYS.contains(&vk) || SHIFT_KEYS.contains(&vk) || ALT_KEYS.contains(&vk)
 }
 
+/// Resultado de pasar un evento a una captura en curso.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CaptureOutcome {
+    Pending,
+    Cancelled,
+    Captured(Hotkey),
+}
+
+/// Estado de una captura de atajo. Empieza vacío en cada captura y no depende
+/// del `InputTracker` global: si a este se le perdió un key-up (p. ej. al
+/// soltar la tecla sobre una ventana elevada, a la que el hook no llega), la
+/// primera pulsación real se tomaría por autorrepetición y se ignoraría.
+#[derive(Default)]
+pub struct CaptureSession {
+    pressed: HashSet<InputCode>,
+    modifier_candidate: Option<u16>,
+}
+
+impl CaptureSession {
+    fn held(&self, vks: &[u16]) -> bool {
+        vks.iter().any(|vk| self.pressed.contains(&InputCode::Key { vk: *vk }))
+    }
+
+    pub fn feed(&mut self, code: InputCode, down: bool) -> CaptureOutcome {
+        // Modificadores pulsados *durante* la captura, medidos antes de este evento.
+        let (ctrl, shift, alt) = (self.held(&CTRL_KEYS), self.held(&SHIFT_KEYS), self.held(&ALT_KEYS));
+        if down {
+            if !self.pressed.insert(code) {
+                return CaptureOutcome::Pending; // autorrepetición
+            }
+        } else {
+            self.pressed.remove(&code);
+        }
+
+        match (code, down) {
+            (InputCode::Key { vk: VK_ESCAPE }, true) => CaptureOutcome::Cancelled,
+            (InputCode::Key { vk }, true) if is_modifier(vk) => {
+                self.modifier_candidate = Some(vk);
+                CaptureOutcome::Pending
+            }
+            // El clic izquierdo queda libre para poder pulsar "Cancelar" en la interfaz.
+            (InputCode::Mouse { button: MouseButton::Left }, _) => CaptureOutcome::Pending,
+            (code, true) => CaptureOutcome::Captured(Hotkey { code, ctrl, shift, alt }),
+            // Soltar un modificador sin pulsar otra tecla lo asigna en solitario (p. ej. Alt izquierdo).
+            (InputCode::Key { vk }, false) if self.modifier_candidate == Some(vk) => {
+                CaptureOutcome::Captured(Hotkey::key(vk))
+            }
+            _ => CaptureOutcome::Pending,
+        }
+    }
+}
+
+type PendingCapture = (Sender<Option<Hotkey>>, CaptureSession);
+
 #[derive(Default)]
 pub struct HotkeyManager {
     bindings: RwLock<Vec<(Hotkey, HotkeyAction)>>,
-    capture: Mutex<Option<Sender<Option<Hotkey>>>>,
+    capture: Mutex<Option<PendingCapture>>,
 }
 
 impl HotkeyManager {
@@ -53,26 +107,35 @@ impl HotkeyManager {
     /// La siguiente tecla o botón pulsado se enviará por el canal devuelto.
     pub fn begin_capture(&self) -> Receiver<Option<Hotkey>> {
         let (tx, rx) = std::sync::mpsc::channel();
-        if let Some(previous) = self.capture.guard().replace(tx) {
+        log::info!("captura de atajo iniciada");
+        if let Some((previous, _)) = self.capture.guard().replace((tx, CaptureSession::default())) {
             let _ = previous.send(None);
         }
         rx
     }
 
     pub fn cancel_capture(&self) {
-        if let Some(tx) = self.capture.guard().take() {
+        if let Some((tx, _)) = self.capture.guard().take() {
             let _ = tx.send(None);
         }
     }
 
-    fn is_capturing(&self) -> bool {
-        self.capture.guard().is_some()
-    }
-
-    fn finish_capture(&self, hotkey: Option<Hotkey>) {
-        if let Some(tx) = self.capture.guard().take() {
-            let _ = tx.send(hotkey);
+    /// Si hay una captura en curso, le pasa el evento y devuelve `true`.
+    fn feed_capture(&self, code: InputCode, down: bool) -> bool {
+        let mut guard = self.capture.guard();
+        let Some((_, session)) = guard.as_mut() else {
+            return false;
+        };
+        let result = match session.feed(code, down) {
+            CaptureOutcome::Pending => return true,
+            CaptureOutcome::Cancelled => None,
+            CaptureOutcome::Captured(hotkey) => Some(hotkey),
+        };
+        log::info!("captura de atajo terminada: {result:?}");
+        if let Some((tx, _)) = guard.take() {
+            let _ = tx.send(result);
         }
+        true
     }
 }
 
@@ -149,7 +212,6 @@ pub fn spawn_dispatcher(app: AppHandle, events: Receiver<TimedEvent>) {
         .spawn(move || {
             let mut tracker = InputTracker::default();
             let mut consumed: HashMap<InputCode, Vec<HotkeyAction>> = HashMap::new();
-            let mut modifier_candidate: Option<u16> = None;
             let mut last_status = Instant::now();
 
             for (at, event) in events {
@@ -157,11 +219,9 @@ pub fn spawn_dispatcher(app: AppHandle, events: Receiver<TimedEvent>) {
                 let observed = tracker.observe(&event);
 
                 if let Some(obs) = observed {
-                    if state.hotkeys.is_capturing() {
-                        handle_capture(&state, &obs, &mut modifier_candidate);
+                    if state.hotkeys.feed_capture(obs.code, obs.down) {
                         continue;
                     }
-                    modifier_candidate = None;
 
                     if obs.down {
                         if obs.repeat && consumed.contains_key(&obs.code) {
@@ -194,26 +254,6 @@ pub fn spawn_dispatcher(app: AppHandle, events: Receiver<TimedEvent>) {
         .expect("no se pudo crear el hilo de atajos");
 }
 
-fn handle_capture(state: &AppState, obs: &Observed, modifier_candidate: &mut Option<u16>) {
-    match (obs.code, obs.down) {
-        (_, true) if obs.repeat => {}
-        (InputCode::Key { vk: VK_ESCAPE }, true) => state.hotkeys.finish_capture(None),
-        (InputCode::Key { vk }, true) if is_modifier(vk) => *modifier_candidate = Some(vk),
-        // El clic izquierdo queda libre para poder pulsar "Cancelar" en la interfaz.
-        (InputCode::Mouse { button: MouseButton::Left }, _) => {}
-        (code, true) => {
-            *modifier_candidate = None;
-            state.hotkeys.finish_capture(Some(Hotkey { code, ctrl: obs.ctrl, shift: obs.shift, alt: obs.alt }));
-        }
-        // Soltar un modificador sin pulsar otra tecla lo asigna en solitario (p. ej. Alt izquierdo).
-        (InputCode::Key { vk }, false) if *modifier_candidate == Some(vk) => {
-            *modifier_candidate = None;
-            state.hotkeys.finish_capture(Some(Hotkey::key(vk)));
-        }
-        _ => {}
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,6 +261,78 @@ mod tests {
     const VK_F6: u16 = 0x75;
     const VK_LSHIFT: u16 = 0xA0;
     const VK_LCTRL: u16 = 0xA2;
+    const VK_LALT: u16 = 0xA4;
+
+    fn k(vk: u16) -> InputCode {
+        InputCode::Key { vk }
+    }
+
+    fn mouse(button: MouseButton) -> InputCode {
+        InputCode::Mouse { button }
+    }
+
+    /// Alimenta una captura nueva y devuelve el primer resultado que no sea `Pending`.
+    fn capture(events: &[(InputCode, bool)]) -> CaptureOutcome {
+        let mut session = CaptureSession::default();
+        events
+            .iter()
+            .map(|&(code, down)| session.feed(code, down))
+            .find(|outcome| *outcome != CaptureOutcome::Pending)
+            .unwrap_or(CaptureOutcome::Pending)
+    }
+
+    #[test]
+    fn capture_plain_key() {
+        assert_eq!(capture(&[(k(VK_F6), true)]), CaptureOutcome::Captured(Hotkey::key(VK_F6)));
+    }
+
+    #[test]
+    fn capture_combo_with_modifier() {
+        let expected = Hotkey { ctrl: true, ..Hotkey::key(VK_F6) };
+        assert_eq!(capture(&[(k(VK_LCTRL), true), (k(VK_F6), true)]), CaptureOutcome::Captured(expected));
+    }
+
+    #[test]
+    fn capture_lone_modifier_on_release() {
+        let events = [(k(VK_LALT), true), (k(VK_LALT), true), (k(VK_LALT), false)];
+        assert_eq!(capture(&events), CaptureOutcome::Captured(Hotkey::key(VK_LALT)));
+    }
+
+    #[test]
+    fn capture_escape_cancels() {
+        assert_eq!(capture(&[(k(VK_ESCAPE), true)]), CaptureOutcome::Cancelled);
+    }
+
+    #[test]
+    fn capture_ignores_left_click_but_takes_side_button() {
+        let events = [
+            (mouse(MouseButton::Left), true),
+            (mouse(MouseButton::Left), false),
+            (mouse(MouseButton::X1), true),
+        ];
+        assert_eq!(capture(&events), CaptureOutcome::Captured(Hotkey { code: mouse(MouseButton::X1), ..Hotkey::key(0) }));
+    }
+
+    #[test]
+    fn capture_ignores_release_of_key_held_before_capture() {
+        // Soltar una tecla que ya estaba pulsada al empezar no asigna nada.
+        assert_eq!(capture(&[(k(VK_F6), false)]), CaptureOutcome::Pending);
+    }
+
+    /// Regresión: si al tracker global se le perdió el key-up de F6 (o de Alt),
+    /// la captura tomaba la siguiente pulsación por autorrepetición y no la
+    /// asignaba, o guardaba un Alt+F6 fantasma.
+    #[test]
+    fn capture_ignores_stale_global_state() {
+        let mut tracker = InputTracker::default();
+        tracker.observe(&key(VK_LALT, true)); // key-up perdido
+        tracker.observe(&key(VK_F6, true)); // key-up perdido
+        let obs = tracker.observe(&key(VK_F6, true)).unwrap();
+        assert!(obs.repeat && obs.alt, "el tracker global sigue creyendo que están pulsadas");
+
+        let mut session = CaptureSession::default();
+        assert_eq!(session.feed(obs.code, obs.down), CaptureOutcome::Captured(Hotkey::key(VK_F6)));
+    }
 
     fn key(vk: u16, down: bool) -> RawEvent {
         RawEvent::Key { vk, down, own_window: false }
